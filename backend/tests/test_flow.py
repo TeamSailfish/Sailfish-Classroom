@@ -2,8 +2,9 @@
 import pytest
 import app.main  # noqa: F401  (nạp đủ các module + bảng)
 from app.core.errors import ServiceError
-from app.modules import dashboard, exams, tutoring
+from app.modules import auth, dashboard, exams, tutoring
 from agent.library import MISCONCEPTIONS
+from tests.exam_data import correct_answers, option_with_misconception
 
 
 def test_du_lieu_nap_du():
@@ -32,11 +33,18 @@ def test_phien_luyen_tap_tu_dau_den_cuoi():
 
 
 def test_coach_tu_chon_va_uu_tien_loi_hoc_sinh_that():
-    # học sinh làm đề: chọn B ở Q02 -> lỗi HS-07
-    res = exams.submit_attempt(4, "de-01", {"Q02": "B"}, 300)            # học sinh Hà
+    # học sinh làm đề: chọn đúng phương án gắn lỗi HS-07
+    qid, option = option_with_misconception("de-01", "HS-07")
+    res = exams.submit_attempt(4, "de-01", {qid: option}, 300)             # học sinh Hà
     assert any(r["misconception_id"] == "HS-07" for r in res["results"])
+    # Các test khác dùng chung database cũng nộp bài: nộp thêm cho HS-07 vượt hẳn lên đầu, không phụ thuộc thứ tự chạy
+    counts = {m["id"]: m["count"] for m in exams.top_misconceptions_for_center(100)}
+    for _ in range(max(counts.values()) - counts["HS-07"] + 1):
+        exams.submit_attempt(4, "de-01", {qid: option}, 300)
     assert exams.top_misconceptions_for_center()[0]["id"] == "HS-07"
-    s = tutoring.start_session(2, "ham_so")                                # gia sư Lan, không chỉ định -> Coach chọn
+    # gia sư mới (chưa luyện lỗi nào, test khác không đụng tới), không chỉ định -> Coach chọn
+    tutor_id = auth.register("gs_coach_moi", "12345678", "Gia sư Coach", "tutor")["user"]["id"]
+    s = tutoring.start_session(tutor_id, "ham_so")
     dbg = tutoring.session_debug(s["session_id"])
     assert dbg["misconception_id"] == "HS-07"                               # Coach chọn lỗi sai
     assert s["persona_random"] and dbg["persona"] == s["persona"] in tutoring_personas()  # tính cách ngẫu nhiên
@@ -45,7 +53,7 @@ def test_coach_tu_chon_va_uu_tien_loi_hoc_sinh_that():
 
 def test_phan_he_2_du_doan():
     assert exams.student_summary(5)["prediction"] is None             # học sinh Khoa
-    exams.submit_attempt(5, "de-01", {f"Q{i:02d}": "A" for i in range(1, 11)}, 600)   # đáp án đúng đều là A
+    exams.submit_attempt(5, "de-01", correct_answers("de-01"), 600)    # làm đúng hết
     exams.submit_attempt(5, "de-02", {}, 600)
     summ = exams.student_summary(5)
     assert [a["score10"] for a in summ["attempts"]] == [0.0, 10.0]
@@ -56,6 +64,10 @@ def test_phan_he_2_du_doan():
 
 
 def test_dashboard():
+    s = tutoring.start_session(1, "ham_so", misconception_id="HS-01")    # Minh có ít nhất 1 buổi đã chấm
+    tutoring.send_message(s["session_id"], "Em xem lại điều kiện cực trị nhé")
+    tutoring.finish_session(s["session_id"])
+    tutoring.get_report(s["session_id"])
     rows = dashboard.tutors_overview()
     assert rows[0]["name"] == "Minh" and rows[0]["sessions_count"] >= 1
 

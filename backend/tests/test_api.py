@@ -4,6 +4,7 @@ import pytest
 fastapi = pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 from app.main import app  # noqa: E402
+from tests.exam_data import option_with_misconception  # noqa: E402
 
 c = TestClient(app)
 
@@ -16,7 +17,9 @@ def auth(username, password="demo1234"):
 
 def test_chua_dang_nhap_thi_401():
     assert c.get("/api/health").status_code == 200                      # công khai
-    assert c.get("/", follow_redirects=False).headers["location"] == "/docs"
+    home = c.get("/")                                                    # backend phục vụ luôn giao diện web
+    assert home.status_code == 200 and "text/html" in home.headers["content-type"]
+    assert c.get("/docs").status_code == 200
     assert "HTTPBearer" in c.get("/openapi.json").json()["components"]["securitySchemes"]   # nút Authorize trên /docs
     assert c.get("/api/exams").status_code == 401
     assert c.post("/api/sessions", json={"chuyen_de": "ham_so"}).status_code == 401
@@ -68,8 +71,9 @@ def test_phan_quyen_theo_vai():
 def test_luong_hoc_sinh():
     hs = auth("ha")
     me = c.get("/api/auth/me", headers=hs).json()
-    r = c.post("/api/attempts", json={"exam_id": "de-02", "answers": {"Q11": "B"}, "time_spent_sec": 60}, headers=hs).json()
-    assert r["results"][0]["misconception_id"] == "OX-01"
+    qid, option = option_with_misconception("de-02", "OX-01")
+    r = c.post("/api/attempts", json={"exam_id": "de-02", "answers": {qid: option}, "time_spent_sec": 60}, headers=hs).json()
+    assert next(x for x in r["results"] if x["question_id"] == qid)["misconception_id"] == "OX-01"
     assert c.get(f"/api/students/{me['id']}/summary", headers=hs).status_code == 200
     khoa = auth("khoa")
     assert c.get(f"/api/students/{me['id']}/summary", headers=khoa).status_code == 403

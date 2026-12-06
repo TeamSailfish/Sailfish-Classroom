@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from agent.library import PERSONAS, RUBRIC  # noqa: E402
 from app.main import app  # noqa: E402
+from tests.exam_data import option_with_misconception, wrong_option  # noqa: E402
 
 c = TestClient(app)
 
@@ -107,13 +108,16 @@ def test_ket_qua_bai_thi_day_du():
     hs = auth("ha")
     exam = c.get("/api/exams/de-01", headers=hs).json()
     assert {"dang_bai", "geogebra_commands"} <= set(exam["questions"][0])
-    r = c.post("/api/attempts", json={"exam_id": "de-01", "answers": {"Q01": "A", "Q02": "B"}, "time_spent_sec": 100},
-               headers=hs).json()
-    q1, q2 = r["results"][0], r["results"][1]
+    q_mis, opt_mis = option_with_misconception("de-01", "HS-07")             # 1 câu chọn trúng phương án gắn lỗi sai
+    q_sai = next(q["id"] for q in exam["questions"] if q["id"] != q_mis)        # 1 câu khác chọn sai
+    answers = {q_sai: wrong_option("de-01", q_sai), q_mis: opt_mis}
+    r = c.post("/api/attempts", json={"exam_id": "de-01", "answers": answers, "time_spent_sec": 100}, headers=hs).json()
+    by_id = {x["question_id"]: x for x in r["results"]}
+    q1, q2 = by_id[q_sai], by_id[q_mis]
     assert q1["content"] and q1["correct_text"] is not None and q1["dang_bai"]
     assert q2["chosen_text"] is not None and q2["misconception_id"] and q2["misconception_description"]
     assert r["num_wrong"] >= 1 and r["num_blank"] == 8 and r["num_misconceptions"] >= 1
-    assert c.get(f"/api/attempts/{r['attempt_id']}", headers=hs).json()["results"][0]["content"] == q1["content"]
+    assert c.get(f"/api/attempts/{r['attempt_id']}", headers=hs).json()["results"][0]["content"] == r["results"][0]["content"]
     me = c.get("/api/auth/me", headers=hs).json()
     st = c.get(f"/api/students/{me['id']}/summary", headers=hs).json()["stats"]
     assert st["attempts_count"] >= 1 and st["exams_done"] >= 1

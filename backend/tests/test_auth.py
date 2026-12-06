@@ -33,7 +33,7 @@ def test_dang_ky_dang_nhap():
 
 
 @pytest.mark.parametrize("args, status", [
-    (("gia_su.moi", "12345678", "Trùng", "tutor"), 409),     # trùng tên
+    (("minh", "12345678", "Trùng", "tutor"), 409),           # trùng tên tài khoản mẫu có sẵn
     (("ab", "12345678", "Ngắn", "tutor"), 400),              # tên quá ngắn
     (("co dau", "12345678", "Có dấu cách", "tutor"), 400),
     (("hople1", "1234", "Mật khẩu ngắn", "tutor"), 400),
