@@ -41,7 +41,7 @@ class QuestionResult(BaseModel):
     misconception_id: Optional[str]
     misconception_name: Optional[str]
     explanation: str
-    # ---- thêm (v1.7) cho màn Kết quả ----
+    # ---- cho màn Kết quả ----
     content: str = ""
     options: dict[str, str] = {}
     dang_bai: str = ""

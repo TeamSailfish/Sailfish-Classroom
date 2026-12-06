@@ -1,4 +1,4 @@
-"""v1.7: chọn tính cách (bỏ trống = ngẫu nhiên), dữ liệu cho các màn Figma, tài khoản, quản lý. Không cần API key."""
+"""Chọn tính cách (bỏ trống = ngẫu nhiên), dữ liệu cho các màn Figma, tài khoản, quản lý. Không cần API key."""
 import pytest
 
 fastapi = pytest.importorskip("fastapi")

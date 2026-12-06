@@ -81,7 +81,7 @@ class ReportOut(BaseModel):
     next_chuyen_de: str
     next_misconception_id: Optional[str]
     next_persona: Optional[str]
-    # ---- thêm (v1.7) ----
+    # ---- trường bổ sung ----
     criteria: list[CriterionOut] = []
     chuyen_de: str = ""
     topic: str = ""

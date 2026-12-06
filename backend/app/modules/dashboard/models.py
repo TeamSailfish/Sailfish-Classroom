@@ -9,7 +9,7 @@ class DashboardRow(BaseModel):
     sessions_count: int
     avg_total: Optional[float]
     last_session: Optional[str]
-    # ---- thêm (v1.7) ----
+    # ---- trường bổ sung ----
     username: str = ""
     code: str = ""                   # GS-0001
     total_minutes: int = 0

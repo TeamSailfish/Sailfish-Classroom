@@ -43,7 +43,7 @@ Báo cáo (mục 6):
 }
 ```
 - Điểm mỗi tiêu chí 1–4. `total` = trung bình có trọng số (20/25/20/20/15%), do code tính.
-- Trạng thái hiểu của Nam và lỗi sai KHÔNG gửi xuống web (để gia sư không "nhìn đáp án"). Tính cách được hiển thị từ v1.7.
+- Trạng thái hiểu của Nam và lỗi sai KHÔNG gửi xuống web (để gia sư không "nhìn đáp án"). Tính cách thì được hiển thị.
 - `geogebra_commands`: lệnh GeoGebra (ví dụ `f(x) = x^3 - 3`, `A = (1, 2, 3)`), có thể rỗng.
 
 Phụ trợ (đã đăng nhập): `GET /api/misconceptions?chuyen_de=ham_so` → `[{id, chuyen_de, dang_bai, ten_loi, trang_thai}]`; `GET /api/personas` → `[{id, ten, mo_ta}]`; `GET /api/health` (công khai) → `{ok, fake_llm, debug, has_gemini_key, allow_register}` (màn đăng nhập dùng `allow_register` để ẩn/hiện nút Tạo tài khoản).

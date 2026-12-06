@@ -1,4 +1,4 @@
-"""v1.6: endpoint mới cho frontend + sửa lỗi 502/503/504 khi kết thúc buổi sớm. Chạy không cần API key."""
+"""Endpoint mới cho frontend + sửa lỗi 502/503/504 khi kết thúc buổi sớm. Chạy không cần API key."""
 import threading
 import time
 
@@ -34,7 +34,7 @@ def test_chi_tiet_buoi_va_hoi_thoai():
     assert d["status"] == "in_progress" and d["report_id"] is None
     assert [m["role"] for m in d["messages"]] == ["tutor", "student"]
     assert "misconception_id" not in d and "state" not in d and "conditions" not in d   # không lộ "đáp án"
-    assert d["persona"] and d["persona_name"]                                            # tính cách được hiển thị (v1.7)
+    assert d["persona"] and d["persona_name"]  # tính cách được hiển thị
     c.post(f"/api/sessions/{sid}/finish", headers=h)
     d = c.get(f"/api/sessions/{sid}", headers=h).json()
     assert d["status"] == "finished" and d["report_id"] == sid
