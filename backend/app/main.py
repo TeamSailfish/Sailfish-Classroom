@@ -1,5 +1,5 @@
 """
-Sailfish Classroom API (FastAPI) theo kiểu MODULAR MONOLITH: một ứng dụng, chia thành các module độc lập.
+Sailfish's Classroom API (FastAPI) theo kiểu MODULAR MONOLITH: một ứng dụng, chia thành các module độc lập.
 Tài liệu API: docs/api.md
 Chạy (đứng ở gốc repo):  uvicorn app.main:app --app-dir backend --reload
   -> giao diện web: http://localhost:8000 , trang thử API: http://localhost:8000/docs
@@ -18,7 +18,7 @@ from .modules.dashboard.router import router as dashboard_router
 from .modules.exams.router import router as exams_router
 from .modules.tutoring.router import router as tutoring_router
 
-app = FastAPI(title="Sailfish Classroom API", version="1.7")
+app = FastAPI(title="Sailfish's Classroom API", version="1.7")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 

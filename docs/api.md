@@ -1,6 +1,6 @@
-# API – Sailfish Classroom
+# API – Sailfish's Classroom
 
-Tài liệu về API của Sailfish Classroom, có thể chạy backend đọc `localhost:8000/docs`
+Tài liệu về API của Sailfish's Classroom, có thể chạy backend đọc `localhost:8000/docs`
 
 ## Tài khoản
 
