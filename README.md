@@ -2,6 +2,8 @@
 
 Tiền thân là TutorSim, một dự án được sinh ra trong kì probation của CLB GDGoC PTIT. Sailfish's Classroom cho chúng ta một phương pháp mới huấn luyện gia sư thông qua học sinh ảo bằng AI. 
 
+![Gia sư luyện tập với học sinh ảo Nam](docs/images/gia-su-luyen-tap.png)
+
 ## Cấu trúc
 
 | Thư mục | Nội dung |
@@ -25,6 +27,33 @@ Tiền thân là TutorSim, một dự án được sinh ra trong kì probation c
 - **Bản tham chiếu khi triển khai:** `HANDOFF • Sailfish Classroom UI v1 • 2026-10-16` trong Figma, gồm 64 màn hình chính (32 Light, 32 Dark). Các thay đổi thiết kế về sau cần được nhóm thống nhất trước khi cập nhật bản bàn giao.
 - **Trạng thái:** Nhóm đã xác nhận Prototype đạt yêu cầu; phía Backend thông báo đã đủ chức năng. Frontend đang ở giai đoạn chuẩn bị triển khai và cần kiểm thử tích hợp với API thực tế.
 - **Quy ước FE:** Dùng Figma Dev Mode để đối chiếu kích thước, màu sắc và component; ưu tiên tái sử dụng giao diện chung, đồng bộ Light/Dark. Vai trò tài khoản do Backend xác thực, không chọn lại sau đăng nhập.
+
+### Một số màn hình
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/gia-su-luyen-tap.png" alt="Luyện tập (Light)"></td>
+    <td width="50%"><img src="docs/images/gia-su-luyen-tap-dark.png" alt="Luyện tập (Dark)"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Gia sư · Luyện tập</b><br>Chữa bài cho Nam, có đồ thị GeoGebra minh họa</td>
+    <td align="center"><b>Gia sư · Luyện tập (Dark Mode)</b><br>Mọi màn hình đều có bản Light và Dark</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/gia-su-bao-cao.png" alt="Báo cáo buổi luyện"></td>
+    <td width="50%"><img src="docs/images/hoc-sinh-ket-qua.png" alt="Kết quả bài thi"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Gia sư · Báo cáo buổi luyện</b><br>Chấm 5 tiêu chí kèm dẫn chứng, Coach Agent gợi ý buổi tiếp theo</td>
+    <td align="center"><b>Học sinh · Kết quả bài thi</b><br>Điểm, lỗi sai được nhận diện và lời giải từng câu</td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/images/quan-ly-tong-quan.png" alt="Tổng quan quản lý"></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><b>Quản lý · Tổng quan</b><br>Hiệu suất gia sư và những hiểu nhầm phổ biến của học sinh</td>
+  </tr>
+</table>
 
 ## Kiến trúc module (modular monolith)
 
