@@ -631,3 +631,24 @@ button.m3card:hover, a.m3card:hover { filter: brightness(.98); }
 }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---------- Avatar học sinh ảo (assets/js/avatar.js) ---------- */
+.stage { position: relative; height: 240px; border-radius: 16px; background: var(--surface-2); overflow: hidden; flex-shrink: 0; }
+.stage-canvas { display: block; width: 100%; height: 100%; }
+.stage-static { height: 100%; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 12px; position: relative; }
+.stage-static img { height: 78%; transition: transform .4s ease, filter .4s ease; transform-origin: 50% 100%; }
+.stage-static[data-mood="confident"] img { transform: rotate(0deg); }
+.stage-static[data-mood="confused"] img { transform: rotate(-6deg); filter: saturate(.75); }
+.stage-static[data-mood="happy"] img { animation: stage-hop .6s ease 2; }
+.stage-static.talking img { animation: stage-talk .32s ease-in-out 5; }
+.stage-static .mood-badge { position: absolute; top: 14%; right: 26%; width: 34px; height: 34px; border-radius: 50%;
+  display: none; align-items: center; justify-content: center; font-weight: 700; font-size: 20px;
+  background: var(--surface); box-shadow: 0 2px 6px rgba(0, 0, 0, .15); }
+.stage-static[data-mood="confused"] .mood-badge { display: flex; color: var(--on-surface-var, #666); }
+.stage-static[data-mood="confused"] .mood-badge::after { content: "?"; }
+.stage-static[data-mood="happy"] .mood-badge { display: flex; color: #2e9d5b; }
+.stage-static[data-mood="happy"] .mood-badge::after { content: "!"; }
+@keyframes stage-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+@keyframes stage-talk { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.04); } }
+@media (prefers-reduced-motion: reduce) { .stage-static img { transition: none; animation: none !important; } }
+.practice-cols.collapsed .stage { height: 200px; }

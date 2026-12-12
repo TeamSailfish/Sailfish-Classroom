@@ -1,5 +1,6 @@
 // Gia sư: Trang chủ (chọn chuyên đề + tính cách + học sinh ảo), Luyện tập (chat với học sinh ảo), Báo cáo (theo Figma 03 • Gia sư).
 import { api } from "../api.js";
+import { mountAvatar } from "../avatar.js";
 import { $, $$, esc, IMG, confirmDialog, toast, renderGeoGebra, fmtDateTime, fmtMinutes, fmtScore, wave, deco, errorBox } from "../ui.js";
 
 const TOPICS = {
@@ -183,6 +184,7 @@ export async function practice(main, { params, go }) {
         </form>`}
       </section>
       <section class="card geo-card" id="geocard">
+        <div class="stage" id="stage" aria-label="${esc(s.student_name)}"></div>
         <div class="row"><div class="grow"><b class="title-m">Minh họa GeoGebra</b><div class="label-m muted">${esc(s.geogebra_commands ? '\\[' + s.geogebra_commands.join(" · ") + '\\]' : "Bài này chưa có hình minh họa")}</div></div>
           <button class="btn tonal" id="collapse">Thu gọn</button></div>
         <div class="geo-box" id="geo"></div>
@@ -202,6 +204,9 @@ export async function practice(main, { params, go }) {
   log.innerHTML = bubble("student", "Em làm xong rồi ạ. Thầy/cô xem giúp em bài này nhé.") + s.messages.map((m) => bubble(m.role, m.content, m.math_warnings)).join("");
   scroll();
   if (s.student_understood) showUnderstood();
+  // Không chờ tải model 2D, khung chat dùng được ngay
+  let stage = null;
+  mountAvatar($("#stage", main), s.avatar, s.student_mood).then((a) => { stage = a; });
 
   function showUnderstood() {
     $("#banner", main).innerHTML = `<div class="chat-banner ok"><img src="${IMG}shark-cheer.svg" alt="" width="40" /><p><b>${esc(s.student_name)} đã hiểu bài!</b>
@@ -229,6 +234,8 @@ export async function practice(main, { params, go }) {
       $("#typing", main)?.remove();
       if (r.math_warnings?.length) mine.querySelector(".body").insertAdjacentHTML("beforeend", r.math_warnings.map((w) => `<span class="warn">Kiểm tra lại: ${esc(w)}</span>`).join(""));
       log.insertAdjacentHTML("beforeend", bubble("student", r.student_reply));
+      stage?.setMood(r.student_mood);
+      stage?.talk();
       MathJax.typesetPromise([log]).catch((err) => console.log("[MathJax / LaTeX] Typeset failed: " + err.message));
       if (r.status === "student_understood") showUnderstood();
     } catch (e) {

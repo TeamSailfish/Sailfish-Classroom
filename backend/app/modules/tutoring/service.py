@@ -13,7 +13,7 @@ from agent.library import (AVATARS, GENDERS, MISCONCEPTIONS, PERSONAS, RUBRIC, R
 from agent.llm import LLMError
 from agent.math_check import verify
 from agent.simulator import student_reply
-from agent.state_machine import DA_HIEU, KnowledgeState
+from agent.state_machine import CHUA_NHAN_RA, DA_HIEU, NGHI_NGO, KnowledgeState
 from app.core import db
 from app.core.errors import ServiceError
 from app.modules.auth import get_user
@@ -34,6 +34,8 @@ CREATE TABLE IF NOT EXISTS reports (
 """)
 
 DEFAULT_GENDER = "male"
+# Biểu cảm của avatar theo trạng thái hiểu (gia sư nhìn mặt học sinh, giống buổi học thật)
+MOOD = {CHUA_NHAN_RA: "confident", NGHI_NGO: "confused", DA_HIEU: "happy"}
 STUDENT_COLUMNS = {"student_name": "TEXT", "student_gender": "TEXT", "avatar_id": "TEXT"}
 
 
@@ -317,7 +319,7 @@ def send_message(session_id, content):
         db.run("INSERT INTO messages(session_id, role, content, meta_json, created_at) VALUES (?,?,?,?,?)",
                (session_id, "student", reply, None, db.now()))
         db.run("UPDATE sessions SET state_json = ? WHERE id = ?", (db.dumps(state.to_dict()), session_id))
-    return {"student_reply": reply, "math_warnings": warnings,
+    return {"student_reply": reply, "math_warnings": warnings, "student_mood": MOOD.get(new_state, "confident"),
             "status": "student_understood" if new_state == DA_HIEU else "in_progress"}
 
 
@@ -379,12 +381,13 @@ def get_session(session_id):
     s = _session(session_id)
     m = MISCONCEPTIONS[s["misconception_id"]]
     msgs = _messages(session_id)
-    understood = KnowledgeState.from_dict(db.loads(s["state_json"])).state == DA_HIEU
+    cur = KnowledgeState.from_dict(db.loads(s["state_json"])).state
+    understood = cur == DA_HIEU
     has_report = bool(db.one("SELECT 1 AS x FROM reports WHERE session_id = ?", (session_id,)))
     return {"session_id": session_id, **_student(s), "topic": topic_label(m), "chuyen_de": s["chuyen_de"],
             **_persona(s["persona"]), "duration_min": _minutes(s["created_at"], s["finished_at"]),
             "problem": m["bai_toan"], "student_solution": m["loi_giai_sai"], "geogebra_commands": m["geogebra"],
-            "status": s["status"], "student_understood": understood,
+            "status": s["status"], "student_understood": understood, "student_mood": MOOD.get(cur, "confident"),
             "created_at": s["created_at"], "finished_at": s["finished_at"],
             "report_id": session_id if has_report else None,
             "messages": [{"role": x["role"], "content": x["content"], "created_at": x["created_at"],

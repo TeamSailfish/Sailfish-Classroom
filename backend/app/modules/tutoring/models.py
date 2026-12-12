@@ -56,9 +56,13 @@ class StartSessionOut(BaseModel):
     persona_random: bool = False          # true = gia sư không chọn, hệ thống chọn ngẫu nhiên
 
 
+Mood = Literal["confident", "confused", "happy"]
+
+
 class MessageOut(BaseModel):
     student_reply: str
     math_warnings: list[str]
+    student_mood: Mood = "confident"   # biểu cảm avatar: còn tin mình đúng | đang nghi ngờ | đã hiểu
     status: Literal["in_progress", "student_understood"]
 
 
@@ -158,6 +162,7 @@ class SessionDetailOut(BaseModel):
     geogebra_commands: list[str]
     status: Literal["in_progress", "finished", "abandoned"]
     student_understood: bool
+    student_mood: Mood = "confident"
     created_at: str
     finished_at: Optional[str]
     report_id: Optional[int]

@@ -38,3 +38,12 @@ def test_nu_khong_dat_ten_thi_dung_ten_mac_dinh():
 def test_du_lieu_sai_bi_tu_choi(kw):
     with pytest.raises(ServiceError):
         tutoring.start_session(1, "ham_so", misconception_id="HS-01", persona="thu_dong", **kw)
+
+
+def test_bieu_cam_theo_trang_thai():
+    s = tutoring.start_session(1, "ham_so", misconception_id="HS-01", persona="thu_dong")
+    sid = s["session_id"]
+    assert tutoring.get_session(sid)["student_mood"] == "confident"
+    r = tutoring.send_message(sid, "y' = 0 chỉ là điều kiện cần")
+    assert r["student_mood"] in ("confused", "happy")
+    assert tutoring.get_session(sid)["student_mood"] == r["student_mood"]

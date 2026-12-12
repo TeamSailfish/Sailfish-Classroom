@@ -21,11 +21,11 @@ Tài liệu về API của Sailfish's Classroom, có thể chạy backend đọc
 | 1 | `GET /api/tutors` | quản lý | | `[{id, name}]` |
 | 2 | `GET /api/tutors/{id}/sessions` | gia sư đó, quản lý | | `[{session_id, topic, total, created_at}]` các buổi đã chấm, mới nhất trước |
 | 3 | `POST /api/sessions` | gia sư | `{chuyen_de: "ham_so"\|"oxyz", misconception_id?, persona?, student_name?, student_gender?: "male"\|"female", avatar_id?}` | `{session_id, student_name, student_gender, avatar: {id, name, gender, image, model}, topic, problem, student_solution, geogebra_commands[]}` |
-| 4 | `POST /api/sessions/{id}/messages` | gia sư chủ phiên | `{content}` | `{student_reply, math_warnings[], status: "in_progress"\|"student_understood"}` |
+| 4 | `POST /api/sessions/{id}/messages` | gia sư chủ phiên | `{content}` | `{student_reply, math_warnings[], student_mood: "confident"\|"confused"\|"happy", status: "in_progress"\|"student_understood"}` |
 | 5 | `POST /api/sessions/{id}/finish` | gia sư chủ phiên | `{}` | `{report_id}` (gọi lại nhiều lần vẫn trả cùng báo cáo) |
 | 6 | `GET /api/reports/{id}` | gia sư chủ phiên, quản lý | | xem dưới |
 | 7 | `GET /api/dashboard` | quản lý | | `[{tutor_id, name, sessions_count, avg_total\|null, last_session\|null}]` |
-| 7a | `GET /api/sessions/{id}` | gia sư chủ phiên, quản lý | | `{session_id, student_name, topic, chuyen_de, problem, student_solution, geogebra_commands[], status: "in_progress"\|"finished"\|"abandoned", student_understood, created_at, finished_at\|null, report_id\|null, messages: [{role: "tutor"\|"student", content, created_at, math_warnings[]}]}` |
+| 7a | `GET /api/sessions/{id}` | gia sư chủ phiên, quản lý | | `{session_id, student_name, student_gender, avatar, topic, chuyen_de, problem, student_solution, geogebra_commands[], status: "in_progress"\|"finished"\|"abandoned", student_understood, student_mood, created_at, finished_at\|null, report_id\|null, messages: [{role: "tutor"\|"student", content, created_at, math_warnings[]}]}` |
 | 7b | `POST /api/sessions/{id}/abandon` | gia sư chủ phiên | `{}` | `{session_id, status: "abandoned"}` (phiên đã chấm → 409) |
 
 - Mục 2 thêm tham số `?include_unfinished=true`: trả cả buổi đang dở / đã hủy với `total: null`. Mỗi dòng có thêm `status`.
@@ -66,3 +66,5 @@ Phụ trợ (đã đăng nhập): `GET /api/misconceptions?chuyen_de=ham_so` →
 - Mục 11: có `attempt_token` thì server tự tính `time_spent_sec` từ lúc gọi mục 10a (bỏ qua số trình duyệt gửi). `late = true` khi thời gian làm vượt giới hạn quá 30 giây. Mã câu không thuộc đề bị bỏ qua; `time_spent_sec` âm được tính là 0 (không báo lỗi, để học sinh không mất bài).
 
 Dự đoán (code thường, không LLM): trung bình có trọng số 3 bài gần nhất (cũ → mới: 1, 2, 3), khoảng = độ lệch chuẩn (tối thiểu 0,5); cần ≥ 2 bài.
+
+`student_mood` là biểu cảm của avatar học sinh ảo: `confident` (vẫn tin cách mình đúng), `confused` (bắt đầu nghi ngờ), `happy` (đã hiểu ra). Muốn dùng model Live2D cho một avatar, thêm `"model": "assets/models/<ten>/<ten>.model3.json"` vào `data/avatars.json`, có thể kèm `"expressions": {"confident": "...", "confused": "...", "happy": "..."}`, `"talk_motion"` và `"scale"`. Không có model thì hiện ảnh tĩnh.
