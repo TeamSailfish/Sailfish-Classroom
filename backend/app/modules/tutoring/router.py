@@ -7,7 +7,7 @@ from app.core.errors import ServiceError
 from app.modules.auth import current_user, get_user, require_role, require_self_or_manager
 
 from . import service
-from .models import (AbandonOut, FinishOut, MessageIn, MessageOut, ReportOut, RubricItem, SessionDetailOut,
+from .models import (AbandonOut, AvatarOut, FinishOut, MessageIn, MessageOut, ReportOut, RubricItem, SessionDetailOut,
                      SessionSummaryOut, StartSessionIn, StartSessionOut, TutorStatsOut)
 
 router = APIRouter(prefix="/api", tags=["Phân hệ 1: Gia sư luyện tập"])
@@ -39,7 +39,8 @@ def rubric(_=Depends(current_user)):
 
 @router.post("/sessions", response_model=StartSessionOut)
 def start_session(body: StartSessionIn, user=Depends(require_role("tutor"))):
-    return service.start_session(user["id"], body.chuyen_de, body.misconception_id, body.persona)
+    return service.start_session(user["id"], body.chuyen_de, body.misconception_id, body.persona,
+                                 body.student_name, body.student_gender, body.avatar_id)
 
 
 @router.get("/sessions/{session_id}", response_model=SessionDetailOut)
@@ -84,6 +85,18 @@ def session_debug(session_id: int, user=Depends(require_role("tutor", "manager")
 @router.get("/misconceptions")
 def list_misconceptions(chuyen_de: Optional[str] = None, _=Depends(current_user)):
     return service.list_misconceptions(chuyen_de)
+
+
+@router.get("/avatars", response_model=list[AvatarOut])
+def list_avatars(_=Depends(current_user)):
+    """Avatar học sinh ảo (khai trong data/avatars.json). Frontend lọc theo gender."""
+    return service.list_avatars()
+
+
+@router.get("/genders")
+def list_genders(_=Depends(current_user)):
+    """Giới tính học sinh ảo kèm tên mặc định: [{id: male|female, ten, default_name}]."""
+    return service.list_genders()
 
 
 @router.get("/personas")

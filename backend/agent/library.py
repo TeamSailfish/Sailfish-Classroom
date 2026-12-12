@@ -3,6 +3,7 @@ DỮ LIỆU CHO AGENT: thư viện lỗi sai (đọc từ data/misconceptions/*.
 Sửa lỗi sai: sửa file CSV (hoặc Excel rồi chạy scripts/xlsx_to_csv.py), khởi động lại server.
 """
 import csv
+import json
 from settings import DATA_DIR, settings
 
 TOPICS = {"ham_so": "Hàm số", "oxyz": "Hình học Oxyz"}
@@ -76,3 +77,25 @@ RUBRIC_KEYS = [r["key"] for r in RUBRIC]
 
 def topic_label(m):
     return f"{TOPICS.get(m['chuyen_de'], m['chuyen_de'])} – {m['dang_bai']}"
+
+
+# ---- Hồ sơ học sinh ảo: giới tính, tên, avatar (độc lập với tính cách) ----
+# Thêm avatar: bỏ file vào frontend/assets/ rồi thêm một dòng vào data/avatars.json.
+# "image" là ảnh tĩnh (bắt buộc), "model" để dành cho model 2D (Live2D/VRM) sau này, chưa có thì để null.
+GENDERS = {
+    "male": {"ten": "Nam", "default_name": "Nam", "mo_ta": "học sinh nam"},
+    "female": {"ten": "Nữ", "default_name": "Lan", "mo_ta": "học sinh nữ"},
+}
+
+
+def load_avatars():
+    path = DATA_DIR / "avatars.json"
+    items = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    return {a["id"]: a for a in items if a.get("id") and a.get("gender") in GENDERS and a.get("image")}
+
+
+AVATARS = load_avatars()
+
+
+def default_avatar(gender):
+    return next((a["id"] for a in AVATARS.values() if a["gender"] == gender), None)

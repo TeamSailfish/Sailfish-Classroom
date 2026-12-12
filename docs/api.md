@@ -20,7 +20,7 @@ Tài liệu về API của Sailfish's Classroom, có thể chạy backend đọc
 |---|---|---|---|---|
 | 1 | `GET /api/tutors` | quản lý | | `[{id, name}]` |
 | 2 | `GET /api/tutors/{id}/sessions` | gia sư đó, quản lý | | `[{session_id, topic, total, created_at}]` các buổi đã chấm, mới nhất trước |
-| 3 | `POST /api/sessions` | gia sư | `{chuyen_de: "ham_so"\|"oxyz", misconception_id?, persona?}` | `{session_id, student_name, topic, problem, student_solution, geogebra_commands[]}` |
+| 3 | `POST /api/sessions` | gia sư | `{chuyen_de: "ham_so"\|"oxyz", misconception_id?, persona?, student_name?, student_gender?: "male"\|"female", avatar_id?}` | `{session_id, student_name, student_gender, avatar: {id, name, gender, image, model}, topic, problem, student_solution, geogebra_commands[]}` |
 | 4 | `POST /api/sessions/{id}/messages` | gia sư chủ phiên | `{content}` | `{student_reply, math_warnings[], status: "in_progress"\|"student_understood"}` |
 | 5 | `POST /api/sessions/{id}/finish` | gia sư chủ phiên | `{}` | `{report_id}` (gọi lại nhiều lần vẫn trả cùng báo cáo) |
 | 6 | `GET /api/reports/{id}` | gia sư chủ phiên, quản lý | | xem dưới |
@@ -46,7 +46,7 @@ Báo cáo (mục 6):
 - Trạng thái hiểu của Nam và lỗi sai KHÔNG gửi xuống web (để gia sư không "nhìn đáp án"). Tính cách thì được hiển thị.
 - `geogebra_commands`: lệnh GeoGebra (ví dụ `f(x) = x^3 - 3`, `A = (1, 2, 3)`), có thể rỗng.
 
-Phụ trợ (đã đăng nhập): `GET /api/misconceptions?chuyen_de=ham_so` → `[{id, chuyen_de, dang_bai, ten_loi, trang_thai}]`; `GET /api/personas` → `[{id, ten, mo_ta}]`; `GET /api/health` (công khai) → `{ok, fake_llm, debug, has_gemini_key, allow_register}` (màn đăng nhập dùng `allow_register` để ẩn/hiện nút Tạo tài khoản).
+Phụ trợ (đã đăng nhập): `GET /api/misconceptions?chuyen_de=ham_so` → `[{id, chuyen_de, dang_bai, ten_loi, trang_thai}]`; `GET /api/personas` → `[{id, ten, mo_ta}]`; `GET /api/avatars` → `[{id, name, gender, image, model}]` (khai trong `data/avatars.json`); `GET /api/genders` → `[{id, ten, default_name}]`; `GET /api/health` (công khai) → `{ok, fake_llm, debug, has_gemini_key, allow_register}` (màn đăng nhập dùng `allow_register` để ẩn/hiện nút Tạo tài khoản).
 
 **Chỉ  dùng khi phát triển** (`DEBUG=1`, gia sư chủ phiên hoặc quản lý, dùng cho `cli/chat.py`): `GET /api/sessions/{id}/debug` → lỗi sai, tính cách, các điều kiện, trạng thái, lựa chọn của Coach (kèm tool đã gọi), và từng lượt (điều kiện thỏa, giải hộ, lý do, phát biểu toán, cảnh báo SymPy, độ trễ). Tắt khi deploy.
 

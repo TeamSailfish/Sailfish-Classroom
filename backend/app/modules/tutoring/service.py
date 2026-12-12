@@ -8,7 +8,8 @@ from datetime import datetime, timedelta
 
 from agent import evaluator
 from agent.classifier import classify
-from agent.library import MISCONCEPTIONS, PERSONAS, RUBRIC, RUBRIC_KEYS, TOPICS, topic_label
+from agent.library import (AVATARS, GENDERS, MISCONCEPTIONS, PERSONAS, RUBRIC, RUBRIC_KEYS, TOPICS, default_avatar,
+                           topic_label)
 from agent.llm import LLMError
 from agent.math_check import verify
 from agent.simulator import student_reply
@@ -32,7 +33,42 @@ CREATE TABLE IF NOT EXISTS reports (
   evidence_json TEXT NOT NULL, feedback TEXT NOT NULL, next_json TEXT, created_at TEXT NOT NULL);
 """)
 
-STUDENT_NAME = "Nam"
+DEFAULT_GENDER = "male"
+STUDENT_COLUMNS = {"student_name": "TEXT", "student_gender": "TEXT", "avatar_id": "TEXT"}
+
+
+@db.register_seed
+def _add_student_columns(c):
+    """Database tạo từ bản cũ chưa có các cột hồ sơ học sinh ảo -> thêm vào (buổi cũ để trống, hiểu là Nam)."""
+    have = {r[1] for r in c.execute("PRAGMA table_info(sessions)").fetchall()}
+    for col, kind in STUDENT_COLUMNS.items():
+        if col not in have:
+            c.execute(f"ALTER TABLE sessions ADD COLUMN {col} {kind}")
+
+
+def _avatar_out(avatar_id):
+    a = AVATARS.get(avatar_id)
+    return {"id": a["id"], "name": a["name"], "gender": a["gender"], "image": a["image"], "model": a.get("model")} if a else None
+
+
+def _student(s):
+    """Hồ sơ học sinh ảo của một buổi. Buổi tạo trước khi có tính năng này: mặc định Nam, avatar mặc định."""
+    gender = s.get("student_gender") if s.get("student_gender") in GENDERS else DEFAULT_GENDER
+    avatar_id = s.get("avatar_id") if s.get("avatar_id") in AVATARS else default_avatar(gender)
+    return {"student_name": s.get("student_name") or GENDERS[gender]["default_name"], "student_gender": gender,
+            "avatar": _avatar_out(avatar_id)}
+
+
+def _clean_student(name, gender, avatar_id):
+    gender = gender or DEFAULT_GENDER
+    if gender not in GENDERS:
+        raise ServiceError(400, "student_gender phải là male hoặc female")
+    name = " ".join((name or "").split())
+    if len(name) > 30:
+        raise ServiceError(400, "Tên học sinh ảo tối đa 30 ký tự")
+    if avatar_id and avatar_id not in AVATARS:
+        raise ServiceError(400, f"Không có avatar {avatar_id}")
+    return name or GENDERS[gender]["default_name"], gender, avatar_id or default_avatar(gender)
 
 
 # ---------- tra cứu ----------
@@ -85,13 +121,13 @@ def _active(last_iso):
         return False
 
 
-def _history(m, msgs, limit_turns=None):
-    lines = [f"{STUDENT_NAME}: (nộp bài) {m['loi_giai_sai']}"]
+def _history(m, msgs, name, limit_turns=None):
+    lines = [f"{name}: (nộp bài) {m['loi_giai_sai']}"]
     keep = msgs[-(limit_turns * 2):] if limit_turns else msgs
     if len(keep) < len(msgs):
         lines.append("(... lược bớt các lượt cũ ...)")
     for x in keep:
-        lines.append(f"{'Gia sư' if x['role'] == 'tutor' else STUDENT_NAME}: {x['content']}")
+        lines.append(f"{'Gia sư' if x['role'] == 'tutor' else name}: {x['content']}")
     return "\n".join(lines)
 
 
@@ -108,13 +144,14 @@ def tutor_sessions(tutor_id, include_unfinished=False):
     """Mặc định: chỉ các buổi đã chấm (như cũ). include_unfinished=True: thêm buổi đang làm dở / đã hủy
     (total = null) để gia sư làm tiếp hoặc xem lại."""
     _tutor(tutor_id)
-    rows = db.q("""SELECT s.id, s.misconception_id, s.chuyen_de, s.persona, s.created_at, s.finished_at, s.status, r.total
+    rows = db.q("""SELECT s.id, s.misconception_id, s.chuyen_de, s.persona, s.student_name, s.student_gender, s.avatar_id,
+                          s.created_at, s.finished_at, s.status, r.total
                    FROM sessions s LEFT JOIN reports r ON r.session_id = s.id WHERE s.tutor_id = ? ORDER BY s.id DESC""",
                 (tutor_id,))
     if not include_unfinished:
         rows = [r for r in rows if r["total"] is not None]
     return [{"session_id": r["id"], "topic": _topic(r["misconception_id"]), "chuyen_de": r["chuyen_de"],
-             "chuyen_de_name": TOPICS.get(r["chuyen_de"], r["chuyen_de"]), **_persona(r["persona"]),
+             "chuyen_de_name": TOPICS.get(r["chuyen_de"], r["chuyen_de"]), **_persona(r["persona"]), **_student(r),
              "total": r["total"], "status": "finished" if r["total"] is not None else r["status"],
              "duration_min": _minutes(r["created_at"], r["finished_at"]) if r["total"] is not None else None,
              "created_at": r["created_at"]} for r in rows]
@@ -184,8 +221,10 @@ def rubric():
 
 
 # ---------- một buổi luyện ----------
-def start_session(tutor_id, chuyen_de="ham_so", misconception_id=None, persona=None):
+def start_session(tutor_id, chuyen_de="ham_so", misconception_id=None, persona=None,
+                  student_name=None, student_gender=None, avatar_id=None):
     _tutor(tutor_id)
+    student_name, student_gender, avatar_id = _clean_student(student_name, student_gender, avatar_id)
     if chuyen_de not in ("ham_so", "oxyz"):
         raise ServiceError(400, "chuyen_de phải là ham_so hoặc oxyz")
     if misconception_id and misconception_id not in MISCONCEPTIONS:
@@ -205,15 +244,18 @@ def start_session(tutor_id, chuyen_de="ham_so", misconception_id=None, persona=N
         misconception_id = plan["misconception_id"]
     m = MISCONCEPTIONS[misconception_id]
     state = KnowledgeState(len(m["dieu_kien_hieu_ra"]), extra_turns=PERSONAS[persona]["extra_turns"])
-    sid = db.run("""INSERT INTO sessions(tutor_id, chuyen_de, misconception_id, persona, state_json, coach_json, created_at)
-                    VALUES (?,?,?,?,?,?,?)""", (tutor_id, m["chuyen_de"], misconception_id, persona,
-                                                db.dumps(state.to_dict()), db.dumps(plan), db.now()))
-    return {"session_id": sid, "student_name": STUDENT_NAME, "topic": topic_label(m), "chuyen_de": m["chuyen_de"],
+    row = {"student_name": student_name, "student_gender": student_gender, "avatar_id": avatar_id}
+    sid = db.run("""INSERT INTO sessions(tutor_id, chuyen_de, misconception_id, persona, state_json, coach_json,
+                                         student_name, student_gender, avatar_id, created_at)
+                    VALUES (?,?,?,?,?,?,?,?,?,?)""", (tutor_id, m["chuyen_de"], misconception_id, persona,
+                                                      db.dumps(state.to_dict()), db.dumps(plan), student_name,
+                                                      student_gender, avatar_id, db.now()))
+    return {"session_id": sid, **_student(row), "topic": topic_label(m), "chuyen_de": m["chuyen_de"],
             "problem": m["bai_toan"], "student_solution": m["loi_giai_sai"], "geogebra_commands": m["geogebra"],
             **_persona(persona), "persona_random": persona_random}
 
 
-# Mỗi phiên có một khóa: tin nhắn đang chờ Nam trả lời và nút "Kết thúc" không chạy chồng lên nhau
+# Mỗi phiên có một khóa: tin nhắn đang chờ học sinh ảo trả lời và nút "Kết thúc" không chạy chồng lên nhau
 # (trước đây bấm Kết thúc khi Nam chưa trả lời xong -> 2 lời gọi Gemini cùng lúc, dễ dính 429/503,
 # và bấm 2 lần -> chấm 2 lần, lần thứ hai lỗi 500 do trùng khóa bảng reports).
 # Khóa nằm trong bộ nhớ -> đúng khi chạy 1 tiến trình (uvicorn mặc định, SQLite).
@@ -250,17 +292,19 @@ def send_message(session_id, content):
         persona = PERSONAS[s["persona"]]
         state = KnowledgeState.from_dict(db.loads(s["state_json"]))
         msgs = _messages(session_id)
-        history = _history(m, msgs, settings.max_history_turns)
+        st = _student(s)
+        history = _history(m, msgs, st["student_name"], settings.max_history_turns)
         t0 = time.time()
-        # Cả lượt (phân loại + Nam trả lời) chung một ngân sách thời gian, để request không vượt giới hạn proxy
+        # Cả lượt (phân loại + học sinh ảo trả lời) chung một ngân sách thời gian, để request không vượt giới hạn proxy
         deadline = time.monotonic() + settings.llm_call_budget_sec
         try:
             c = classify(content, m, history, budget_sec=settings.llm_call_budget_sec * 0.55)  # LLM: gia sư đáp ứng điều kiện nào?
             math_ok, warnings = verify(c.math_claims)              # SymPy: gia sư nói toán có đúng không?
             before = state.state
             new_state = state.update(c.satisfied, tutor_math_ok=math_ok, gives_away=c.gives_away_answer)  # code quyết định
-            reply = student_reply(m, persona, new_state, history + f"\nGia sư: {content}", STUDENT_NAME,
-                                  budget_sec=max(10, deadline - time.monotonic()))  # LLM: Nam trả lời
+            reply = student_reply(m, persona, new_state, history + f"\nGia sư: {content}", st["student_name"],
+                                  GENDERS[st["student_gender"]]["mo_ta"],
+                                  budget_sec=max(10, deadline - time.monotonic()))  # LLM: học sinh ảo trả lời
         except LLMError as e:
             raise _llm_error("Học sinh ảo tạm thời không trả lời được", e)
         meta = {"satisfied_this_turn": c.satisfied, "gives_away": c.gives_away_answer, "reason": c.reason,
@@ -307,7 +351,7 @@ def finish_session(session_id):
         state = KnowledgeState.from_dict(db.loads(s["state_json"]))
         warnings = [w for x in msgs if x["role"] == "tutor" for w in (db.loads(x["meta_json"], {}) or {}).get("math_warnings", [])]
         try:
-            scores, total, evidence, feedback = evaluator.evaluate(_history(m, msgs), m, state.state, warnings,
+            scores, total, evidence, feedback = evaluator.evaluate(_history(m, msgs, _student(s)["student_name"]), m, state.state, warnings,
                                                                    budget_sec=settings.llm_call_budget_sec,)
         except LLMError as e:
             raise _llm_error("Chưa chấm được", e)
@@ -337,7 +381,7 @@ def get_session(session_id):
     msgs = _messages(session_id)
     understood = KnowledgeState.from_dict(db.loads(s["state_json"])).state == DA_HIEU
     has_report = bool(db.one("SELECT 1 AS x FROM reports WHERE session_id = ?", (session_id,)))
-    return {"session_id": session_id, "student_name": STUDENT_NAME, "topic": topic_label(m), "chuyen_de": s["chuyen_de"],
+    return {"session_id": session_id, **_student(s), "topic": topic_label(m), "chuyen_de": s["chuyen_de"],
             **_persona(s["persona"]), "duration_min": _minutes(s["created_at"], s["finished_at"]),
             "problem": m["bai_toan"], "student_solution": m["loi_giai_sai"], "geogebra_commands": m["geogebra"],
             "status": s["status"], "student_understood": understood,
@@ -388,7 +432,7 @@ def get_report(report_id):
             "next_misconception_id": nxt.get("misconception_id"), "next_persona": next_persona,
             # ---- thêm cho màn Báo cáo theo Figma ----
             "criteria": criteria, "chuyen_de": s["chuyen_de"], "topic": topic_label(m) if m else s["misconception_id"],
-            **_persona(s["persona"]), "created_at": s["created_at"], "finished_at": s["finished_at"],
+            **_persona(s["persona"]), **_student(s), "created_at": s["created_at"], "finished_at": s["finished_at"],
             "duration_min": _minutes(s["created_at"], s["finished_at"]),
             "next_topic": topic_label(nm) if nm else None,
             "next_persona_name": PERSONAS[next_persona]["ten"] if next_persona in PERSONAS else None,
@@ -411,6 +455,14 @@ def list_misconceptions(chuyen_de=None):
     return [{"id": m["id"], "chuyen_de": m["chuyen_de"], "dang_bai": m["dang_bai"], "ten_loi": m["ten_loi"],
              "trang_thai": m.get("trang_thai", "")} for m in MISCONCEPTIONS.values()
             if not chuyen_de or m["chuyen_de"] == chuyen_de]
+
+
+def list_avatars():
+    return [_avatar_out(k) for k in AVATARS]
+
+
+def list_genders():
+    return [{"id": k, "ten": v["ten"], "default_name": v["default_name"]} for k, v in GENDERS.items()]
 
 
 def list_personas():

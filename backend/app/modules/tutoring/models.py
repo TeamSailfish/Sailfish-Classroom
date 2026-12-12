@@ -7,6 +7,18 @@ class StartSessionIn(BaseModel):
     chuyen_de: Literal["ham_so", "oxyz"] = "ham_so"
     misconception_id: Optional[str] = None   # bỏ trống -> Coach Agent tự chọn lỗi sai
     persona: Optional[str] = None            # thu_dong | hay_cai | mat_goc | nhanh_nhung_au; bỏ trống -> NGẪU NHIÊN
+    # Hồ sơ học sinh ảo, độc lập với tính cách. Bỏ trống -> học sinh nam tên "Nam", avatar mặc định theo giới tính
+    student_name: Optional[str] = None       # tối đa 30 ký tự; bỏ trống -> tên mặc định theo giới tính (Nam / Lan)
+    student_gender: Optional[Literal["male", "female"]] = None
+    avatar_id: Optional[str] = None          # id trong data/avatars.json (GET /api/avatars)
+
+
+class AvatarOut(BaseModel):
+    id: str
+    name: str
+    gender: Literal["male", "female"]
+    image: str                    # ảnh tĩnh, đường dẫn tính từ thư mục frontend
+    model: Optional[str] = None   # để dành cho model 2D (Live2D/VRM)
 
 
 class MessageIn(BaseModel):
@@ -20,6 +32,9 @@ class SessionSummaryOut(BaseModel):
     chuyen_de_name: str = ""
     persona: str = ""
     persona_name: str = ""
+    student_name: str = "Nam"
+    student_gender: Literal["male", "female"] = "male"
+    avatar: Optional[AvatarOut] = None
     duration_min: Optional[int] = None    # chỉ có với buổi đã chấm
     total: Optional[float]          # null nếu buổi chưa chấm (chỉ có khi ?include_unfinished=true)
     status: Literal["finished", "in_progress", "abandoned"] = "finished"
@@ -29,6 +44,8 @@ class SessionSummaryOut(BaseModel):
 class StartSessionOut(BaseModel):
     session_id: int
     student_name: str
+    student_gender: Literal["male", "female"] = "male"
+    avatar: Optional[AvatarOut] = None
     topic: str
     chuyen_de: str = ""
     problem: str
@@ -87,6 +104,9 @@ class ReportOut(BaseModel):
     topic: str = ""
     persona: str = ""
     persona_name: str = ""
+    student_name: str = "Nam"
+    student_gender: Literal["male", "female"] = "male"
+    avatar: Optional[AvatarOut] = None
     created_at: str = ""
     finished_at: Optional[str] = None
     duration_min: Optional[int] = None
@@ -126,6 +146,8 @@ class SessionMessage(BaseModel):
 class SessionDetailOut(BaseModel):
     session_id: int
     student_name: str
+    student_gender: Literal["male", "female"] = "male"
+    avatar: Optional[AvatarOut] = None
     topic: str
     chuyen_de: str
     persona: str = ""

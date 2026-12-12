@@ -1,4 +1,4 @@
-// Gia sư: Trang chủ (chọn chuyên đề + tính cách), Luyện tập (chat với Nam), Báo cáo (theo Figma 03 • Gia sư).
+// Gia sư: Trang chủ (chọn chuyên đề + tính cách + học sinh ảo), Luyện tập (chat với học sinh ảo), Báo cáo (theo Figma 03 • Gia sư).
 import { api } from "../api.js";
 import { $, $$, esc, IMG, confirmDialog, toast, renderGeoGebra, fmtDateTime, fmtMinutes, fmtScore, wave, deco, errorBox } from "../ui.js";
 
@@ -14,21 +14,27 @@ const PERSONA_HINT = {
   nhanh_nhung_au: "Làm nhanh nhưng hay sai dấu, tính toán hoặc bỏ sót trường hợp.",
 };
 const topicName = (cd) => TOPICS[cd]?.[0] || cd;
+// Ảnh học sinh ảo của một buổi (avatar lưu theo buổi; buổi cũ không có thì dùng ảnh mặc định)
+const studentImg = (s) => s?.avatar?.image || IMG + "shark-nam.svg";
 
 function histItem(s) {
   const unfinished = s.status !== "finished";
   const href = unfinished ? `#/t/practice/${s.session_id}` : `#/t/report/${s.session_id}`;
   return `<a class="hist-item" href="${href}">
-    <div class="a"><b>${esc(s.chuyen_de_name || topicName(s.chuyen_de) || s.topic)}</b><span>Học sinh: ${esc(s.persona_name || "–")} · ${esc(s.topic)}</span></div>
+    <div class="a"><b>${esc(s.chuyen_de_name || topicName(s.chuyen_de) || s.topic)}</b><span>Học sinh: ${esc(s.student_name || "Nam")} – ${esc(s.persona_name || "–")} · ${esc(s.topic)}</span></div>
     ${unfinished ? `<span class="pill warn">${s.status === "abandoned" ? "Đã bỏ" : "Đang dở"}</span>` : `<span class="pill">${fmtScore(s.total)}/4</span>`}
     <div class="c"><b>${fmtDateTime(s.created_at)}</b><span>${unfinished ? (s.status === "abandoned" ? "Không chấm" : "Làm tiếp →") : "Thời lượng: " + fmtMinutes(s.duration_min)}</span></div></a>`;
 }
 
 // ======================= TRANG CHỦ =======================
 export async function home(main, { user, go }) {
-  const [stats, personas, sessions] = await Promise.all([api.tutorStats(user.id), api.personas(), api.tutorSessions(user.id, true)]);
+  const [stats, personas, sessions, avatars, genders] = await Promise.all([api.tutorStats(user.id), api.personas(),
+    api.tutorSessions(user.id, true), api.avatars(), api.genders()]);
   const shown = sessions.filter((s) => s.status !== "abandoned").slice(0, 5);
-  const sel = { cd: null, persona: null };
+  const firstAvatar = (g) => avatars.find((a) => a.gender === g)?.id || null;
+  const sel = { cd: null, persona: null, gender: "male", avatar: firstAvatar("male"), name: "" };
+  const defaultName = () => genders.find((g) => g.id === sel.gender)?.default_name || "Nam";
+  const studentName = () => sel.name.trim().replace(/\s+/g, " ") || defaultName();
   main.innerHTML = `
     <section class="card page-head">
       <span class="avatar" style="width:72px;height:72px"><img src="${IMG}shark-tutor.svg" alt="" /></span>
@@ -47,7 +53,7 @@ export async function home(main, { user, go }) {
     <div class="cols">
       <section class="card stack" style="gap:16px">
         <div><h1 class="title-l">Thiết lập buổi luyện mới</h1>
-          <p class="label-l muted" style="font-weight:400;margin:4px 0 0">Học sinh ảo Nam sẽ đóng vai theo chuyên đề và tính cách bạn chọn.</p></div>
+          <p class="label-l muted" style="font-weight:400;margin:4px 0 0">Học sinh ảo sẽ đóng vai theo chuyên đề, tính cách và hồ sơ bạn chọn.</p></div>
         <p class="step-title">1. Chọn chuyên đề</p>
         <div class="opt-grid" role="radiogroup" aria-label="Chuyên đề">
           ${Object.entries(TOPICS).map(([k, [t, d]]) => `<button class="opt" role="radio" aria-checked="false" data-cd="${k}"><span class="radio"></span>
@@ -59,7 +65,15 @@ export async function home(main, { user, go }) {
             <span class="pic"><img src="${IMG}persona-${p.id}.svg" alt="" onerror="this.src='${IMG}shark-nam.svg'" /></span>
             <span><span class="t">${esc(p.ten)}</span><br/><span class="d">${esc(PERSONA_HINT[p.id] || p.mo_ta)}</span></span></button>`).join("")}
         </div>
-        <p class="small muted" style="margin:-4px 0 0">Bấm lại vào tính cách đang chọn để bỏ chọn (Nam sẽ có tính cách ngẫu nhiên).</p>
+        <p class="small muted" style="margin:-4px 0 0">Bấm lại vào tính cách đang chọn để bỏ chọn (học sinh ảo sẽ có tính cách ngẫu nhiên).</p>
+        <p class="step-title">3. Chọn học sinh ảo</p>
+        <div class="opt-grid" role="radiogroup" aria-label="Giới tính học sinh ảo">
+          ${genders.map((g) => `<button class="opt" role="radio" aria-checked="false" data-g="${g.id}"><span class="radio"></span>
+            <span><span class="t">Học sinh ${esc(g.ten.toLowerCase())}</span><br/><span class="d">Tên mặc định: ${esc(g.default_name)}</span></span></button>`).join("")}
+        </div>
+        <div class="opt-grid" role="radiogroup" aria-label="Avatar học sinh ảo" id="avatars"></div>
+        <label class="tf"><span>Tên học sinh ảo (không bắt buộc)</span>
+          <input id="sname" maxlength="30" autocomplete="off" /></label>
         <div id="start-err"></div>
         <div class="summary-bar">
           <div class="grow"><div class="label-m">Lựa chọn hiện tại</div><div class="title-m" id="sum"></div></div>
@@ -81,19 +95,31 @@ export async function home(main, { user, go }) {
   const paint = () => {
     $$("[data-cd]", main).forEach((b) => b.setAttribute("aria-checked", String(b.dataset.cd === sel.cd)));
     $$("[data-p]", main).forEach((b) => b.setAttribute("aria-checked", String(b.dataset.p === sel.persona)));
+    $$("[data-g]", main).forEach((b) => b.setAttribute("aria-checked", String(b.dataset.g === sel.gender)));
+    $("#avatars", main).innerHTML = avatars.filter((a) => a.gender === sel.gender).map((a) => `<button class="opt persona" role="radio"
+      aria-checked="${a.id === sel.avatar}" data-a="${esc(a.id)}"><span class="radio"></span>
+      <span class="pic"><img src="${esc(a.image)}" alt="" /></span><span class="t">${esc(a.name)}</span></button>`).join("");
+    $$("[data-a]", main).forEach((b) => b.addEventListener("click", () => { sel.avatar = b.dataset.a; paint(); }));
+    $("#sname", main).placeholder = defaultName();
     const pName = personas.find((p) => p.id === sel.persona)?.ten;
-    $("#sum", main).textContent = `${sel.cd ? topicName(sel.cd) : "Chưa chọn chuyên đề"} · ${pName ? "Học sinh Nam – " + pName : "Tính cách ngẫu nhiên"}`;
+    $("#sum", main).textContent = `${sel.cd ? topicName(sel.cd) : "Chưa chọn chuyên đề"} · Học sinh ${studentName()} – ${pName || "tính cách ngẫu nhiên"}`;
     $("#start", main).disabled = !sel.cd;
   };
   $$("[data-cd]", main).forEach((b) => b.addEventListener("click", () => { sel.cd = b.dataset.cd; paint(); }));
   $$("[data-p]", main).forEach((b) => b.addEventListener("click", () => { sel.persona = sel.persona === b.dataset.p ? null : b.dataset.p; paint(); }));
+  $$("[data-g]", main).forEach((b) => b.addEventListener("click", () => {
+    if (sel.gender !== b.dataset.g) { sel.gender = b.dataset.g; sel.avatar = firstAvatar(sel.gender); }
+    paint();
+  }));
+  $("#sname", main).addEventListener("input", (e) => { sel.name = e.target.value; paint(); });
   $("#start", main).addEventListener("click", async () => {
     const btn = $("#start", main);
-    btn.disabled = true; btn.textContent = "Nam đang chuẩn bị bài…";
+    btn.disabled = true; btn.textContent = `${studentName()} đang chuẩn bị bài…`;
     $("#start-err", main).innerHTML = "";
     try {
-      const s = await api.startSession(sel.cd, sel.persona);
-      if (s.persona_random) toast(`Tính cách ngẫu nhiên của Nam: ${s.persona_name}`);
+      const s = await api.startSession(sel.cd, sel.persona, null,
+        { student_name: sel.name.trim() || null, student_gender: sel.gender, avatar_id: sel.avatar });
+      if (s.persona_random) toast(`Tính cách ngẫu nhiên của ${s.student_name}: ${s.persona_name}`);
       go("t/practice/" + s.session_id);
     } catch (e) {
       btn.disabled = false; btn.textContent = "Bắt đầu buổi luyện";
@@ -117,7 +143,7 @@ export async function practiceIndex(main, { user }) {
     </section>`;
 }
 
-// ======================= LUYỆN TẬP: chat với Nam =======================
+// ======================= LUYỆN TẬP: chat với học sinh ảo =======================
 export async function practice(main, { params, go }) {
   const id = params.id;
   const s = await api.session(id);
@@ -144,7 +170,7 @@ export async function practice(main, { params, go }) {
     <div class="practice-cols" id="pcols">
       <section class="card chat">
         <div class="chat-head">
-          <span class="avatar" style="width:40px;height:40px"><img src="${IMG}shark-nam.svg" alt="" /></span>
+          <span class="avatar" style="width:40px;height:40px"><img src="${esc(studentImg(s))}" alt="" /></span>
           <div class="grow"><b class="title-m">${esc(s.student_name)}</b><div class="label-m muted">Học sinh ảo · Tính cách ${esc(String(s.persona_name).toLowerCase())}</div></div>
           <div class="legend"><span><i style="background:var(--primary)"></i>Gia sư</span><span><i style="background:#d9dde3"></i>${esc(s.student_name)}</span></div>
         </div>
@@ -165,7 +191,7 @@ export async function practice(main, { params, go }) {
     </div>`;
   MathJax.typesetPromise([main]).catch((err) => console.log("[MathJax / LaTeX] Typeset failed: " + err.message));
   const log = $("#log", main);
-  const avatar = (me) => `<span class="avatar" style="width:32px;height:32px"><img src="${IMG}${me ? "shark-tutor.svg" : "shark-nam.svg"}" alt="" /></span>`;
+  const avatar = (me) => `<span class="avatar" style="width:32px;height:32px"><img src="${me ? IMG + "shark-tutor.svg" : esc(studentImg(s))}" alt="" /></span>`;
   const bubble = (role, text, warnings = []) => {
     const me = role === "tutor";
     return `<div class="msg ${me ? "me" : ""}">${me ? "" : avatar(false)}
@@ -182,7 +208,7 @@ export async function practice(main, { params, go }) {
       ${esc(s.student_name)} đã tự sửa lại kết luận. Bạn có thể kết thúc buổi luyện để xem báo cáo đánh giá.</p></div>`;
   }
   function showError(e, retry) {
-    $("#banner", main).innerHTML = `<div class="chat-banner error"><img src="${IMG}shark-nam.svg" alt="" width="40" style="filter:grayscale(.4)" />
+    $("#banner", main).innerHTML = `<div class="chat-banner error"><img src="${esc(studentImg(s))}" alt="" width="40" style="filter:grayscale(.4)" />
       <p><b>${e.status === 503 || e.status === 0 ? "Mất kết nối với học sinh ảo" : "Có lỗi xảy ra"}</b>${esc(e.message)}${e.retryAfter ? ` (thử lại sau khoảng ${e.retryAfter} giây)` : ""}</p>
       ${retry ? `<button class="btn outline danger" id="retry">Thử lại</button>` : ""}</div>`;
     $("#retry", main)?.addEventListener("click", retry);
@@ -225,14 +251,14 @@ export async function practice(main, { params, go }) {
     draft.focus();
     $("#abandon", main).addEventListener("click", async () => {
       const ok = await confirmDialog({ title: "Bỏ buổi luyện?", message: `Hội thoại với ${s.student_name} sẽ không được chấm và không có báo cáo cho buổi này. Bạn có chắc muốn bỏ?`,
-        ok: "Bỏ buổi", cancel: "Ở lại", danger: true, pic: "shark-nam.svg" });
+        ok: "Bỏ buổi", cancel: "Ở lại", danger: true, pic: studentImg(s).startsWith(IMG) ? studentImg(s).slice(IMG.length) : undefined });
       if (!ok) return;
       try { await api.abandonSession(id); toast("Đã bỏ buổi luyện."); go("t/home"); } catch (e) { showError(e, null); }
     });
     $("#finish", main).addEventListener("click", async () => {
       if (finishing) return;
       const hasTutorMsg = log.querySelector(".msg.me:not(.failed)");
-      if (!hasTutorMsg) return toast("Hãy nhắn ít nhất một tin cho Nam trước khi kết thúc.");
+      if (!hasTutorMsg) return toast(`Hãy nhắn ít nhất một tin cho ${s.student_name} trước khi kết thúc.`);
       finishing = true;
       const btn = $("#finish", main); btn.disabled = true; btn.textContent = "Đang chấm điểm…";
       try { await api.finishSession(id); go("t/report/" + id); } catch (e) {
@@ -276,7 +302,7 @@ export async function report(main, { params, user, go }) {
     <section class="card pad-sm row" style="gap:24px">
       <div class="grow"><h1 class="headline-s">Báo cáo buổi luyện</h1>
         <div class="row" style="gap:8px;margin-top:10px">
-          <span class="chip">Chuyên đề: ${esc(topicName(r.chuyen_de))}</span><span class="chip">Học sinh ảo: Nam – ${esc(r.persona_name || "")}</span>
+          <span class="chip">Chuyên đề: ${esc(topicName(r.chuyen_de))}</span><span class="chip">Học sinh ảo: ${esc(r.student_name || "Nam")} – ${esc(r.persona_name || "")}</span>
           <span class="chip">${fmtDateTime(r.created_at)}</span><span class="chip">Thời lượng: ${fmtMinutes(r.duration_min)}</span></div></div>
       <div class="score-box"><img src="${IMG}shark-cheer.svg" alt="" /><div><div class="label-l">ĐIỂM TỔNG</div><div class="label-m">Thang điểm 4</div></div>
         <div><span class="num">${fmtScore(r.total)}</span> <span class="of">/4</span></div></div>
@@ -294,7 +320,7 @@ export async function report(main, { params, user, go }) {
               : `<p class="ev">Chưa có dẫn chứng cho tiêu chí này.</p>`}</div>`;
         }).join("")}
         ${s?.messages?.length ? `<details class="transcript"><summary>Xem lại toàn bộ hội thoại (${s.messages.length} tin nhắn)</summary>
-          <div class="stack" style="margin-top:12px">${s.messages.map((m) => `<div class="msg ${m.role === "tutor" ? "me" : ""}"><div class="body"><span class="who">${m.role === "tutor" ? "Gia sư" : "Nam"}</span><div class="bubble">${esc(m.content)}</div></div></div>`).join("")}</div></details>` : ""}
+          <div class="stack" style="margin-top:12px">${s.messages.map((m) => `<div class="msg ${m.role === "tutor" ? "me" : ""}"><div class="body"><span class="who">${m.role === "tutor" ? "Gia sư" : esc(r.student_name || "Nam")}</span><div class="bubble">${esc(m.content)}</div></div></div>`).join("")}</div></details>` : ""}
         ${wave("sm")}
       </section>
       <section class="card stack" style="gap:16px;padding-bottom:150px">

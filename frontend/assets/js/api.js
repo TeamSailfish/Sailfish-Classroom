@@ -67,11 +67,14 @@ export const api = {
 
   // ---------- gia sư ----------
   personas: () => request("/api/personas"),
+  avatars: () => request("/api/avatars"),
+  genders: () => request("/api/genders"),
   rubric: () => request("/api/rubric"),
   tutorStats: (id) => request(`/api/tutors/${id}/stats`),
   tutorSessions: (id, includeUnfinished = false) => request(`/api/tutors/${id}/sessions${includeUnfinished ? "?include_unfinished=true" : ""}`),
-  startSession: (chuyen_de, persona = null, misconception_id = null) =>
-    request("/api/sessions", { method: "POST", body: { chuyen_de, persona, misconception_id } }),
+  // student: { student_name, student_gender, avatar_id } (bỏ trống -> mặc định)
+  startSession: (chuyen_de, persona = null, misconception_id = null, student = {}) =>
+    request("/api/sessions", { method: "POST", body: { chuyen_de, persona, misconception_id, ...student } }),
   session: (id) => request(`/api/sessions/${id}`),
   sendMessage: (id, content) => request(`/api/sessions/${id}/messages`, { method: "POST", body: { content } }),
   finishSession: (id) => request(`/api/sessions/${id}/finish`, { method: "POST", body: {} }),
