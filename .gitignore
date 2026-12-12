@@ -19,3 +19,4 @@ dist/
 # Hệ điều hành
 .DS_Store
 Thumbs.db
+frontend/assets/models/hiyori/

@@ -1,4 +1,4 @@
 [
   {"id": "shark-nam", "name": "Cá mập xanh", "gender": "male", "image": "assets/img/shark-nam.svg", "model": null},
-  {"id": "shark-lan", "name": "Cá mập hồng", "gender": "female", "image": "assets/img/shark-lan.svg", "model": null}
+  {"id": "hiyori", "name": "Hiyori", "gender": "female", "image": "assets/img/shark-lan.svg", "model": "assets/models/hiyori/hiyori_pro_t11.model3.json"}
 ]
